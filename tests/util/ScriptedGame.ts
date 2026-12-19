@@ -231,6 +231,8 @@ function queuedIntent(game: Game, p: Player, tick: number): Intent | null {
     },
     { type: "mark_disconnected", isDisconnected: false },
     { type: "toggle_pause", paused: false },
+    // kairo-openfront: troop plane (changelog entry K1).
+    { type: "troop_plane", troops: 10, dst: other.spawnTile() ?? 0 },
   ];
   return queued[(tick - 20) / 2] ?? null;
 }

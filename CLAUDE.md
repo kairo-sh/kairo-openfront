@@ -8,7 +8,64 @@ Guidance for Claude Code (and any other coding agent) working in this repository
 
 The one exception is translation files: `resources/lang/*.json` other than `en.json` are managed by Crowdin. Never edit them.
 
-## openfront-light: custom modifications (read first)
+## kairo-openfront: what this repository is (read first)
+
+This is **kairo-openfront** (`kairo-sh/kairo-openfront`), Kairo's own version of the game, played on https://openfront.kairo.sh. The chain is:
+
+```
+openfrontio/OpenFrontIO  ->  TekMath/openfront-light  ->  kairo-sh/kairo-openfront (here)
+      the game               neutral, stripped-down        gameplay features: custom
+                             self-host base                weapons, balance, UI for them
+```
+
+### Where a change goes
+
+- **Here**: everything that changes or adds to the game (weapons, units, rules, AI, their UI and icons), and anything specific to Kairo.
+- **In [openfront-light](https://github.com/TekMath/openfront-light)**: everything any private server would want: removing upstream features, optimisations, the light image and tarball, self-hosting fixes, upstream OpenFront merges. Make the change there first, then merge it here. Never merge upstream OpenFront directly into this repository.
+- **Nothing flows back**: never push a commit, branch, tag or release from this repository to openfront-light, and never mention Kairo there. It is a standalone public project.
+- When unsure which side a change belongs to, ask the user before pushing.
+
+### Rules for changes made here
+
+- Record each change in the **Kairo changelog** below (entries `K1`, `K2`, ...), in the same commit. Leave the openfront-light changelog further down to the light repository, so merges stay conflict-free.
+- Mark the code with a `kairo-openfront:` comment (`grep -rn "kairo-openfront:"` lists every divergence from light). `openfront-light:` comments are the light base's.
+
+### Take a new openfront-light version
+
+```bash
+git remote add light https://github.com/TekMath/openfront-light.git # once
+git fetch --no-tags light
+git merge light/main
+```
+
+`--no-tags` matters: the two repositories have independent version numbers.
+
+### Release and deploy
+
+1. Push a `v*` tag here. CI (`.github/workflows/ci.yml`, inherited from light) publishes the image `ghcr.io/kairo-sh/kairo-openfront:<tag>` and the GitHub release with its tarball. The tarball is still named `openfront-light-<tag>.tar.gz`: cc-openfront expects that name. Versions start at `v1.0.0` and do not follow openfront-light's. The embedded maps are the light defaults, unless the `OPENFRONT_MAPS` repository variable is set.
+2. openfront.kairo.sh is deployed with [cc-openfront](https://github.com/TekMath/cc-openfront), with `openfront_repo = "https://github.com/kairo-sh/kairo-openfront"` and `openfront_version = "<tag>"` in its `terraform.tfvars`. Deploy only when the user asks.
+
+### Kairo changelog
+
+#### K1. Troop plane: first custom weapon
+
+- **What**: a new unit, `UnitType.TroopPlane` ("Troop Plane"), launched from the bottom bar (`UnitDisplay`, last tile, plane icon, hotkey `V`). It costs a flat 1M gold. The player picks a land tile they could attack; the preview shows a crosshair and a small drop-zone circle (`Config.troopPlaneDropRadius()`, 5 tiles) plus the enemy SAM ranges. On click the client sends the new `troop_plane` intent (`TroopPlaneIntentSchema`, appended last to the intent union so upstream intents keep their wire tags) with the attack ratio's share of the troops, like a boat. The plane takes off from the player's border tile closest to the target (`PlayerImpl.troopPlaneSpawn`, no building needed), flies a straight line (flat Bézier, `nukeSpeed(TroopPlane)` = 4 tiles/tick) and, on arrival, takes the drop tile and starts an attack from it with the carried troops (`TroopPlaneExecution`). If the tile became the player's own or a friend's meanwhile, the troops come home.
+- **SAMs**: the plane carries a nuke state and a trajectory, so `SAMLauncherExecution` / `SAMMissileExecution` target and intercept it exactly like an atom bomb; an intercepted plane loses all its troops. Nuke blasts ignore it (it flies over them).
+- **Airhead kept alive** (`PlayerExecution`, `Player.airheads()` / `addAirhead()` / `pruneAirheads()`): the cluster pass annexes any enclave surrounded by a single player. A landing deep in enemy land vanished on the next pass as soon as its attack ended or a stronger counter-attack cancelled it. On landing the drop tile is recorded on the player; a secondary cluster whose bounding box holds a drop tile the player still owns is spared, so the enemy has to conquer the airhead by attacking it. The airhead is forgotten once its drop tile falls. The list is in the player snapshot as an optional `airheads` field, written only when non-empty, so snapshots of games without a plane are unchanged. Boat landings never need this: a shore cluster is never "surrounded".
+- **Rendering**: the plane is a new atlas column drawn at load time (`withTroopPlaneColumn` / `troopPlaneCellGrays` in `UnitPass.ts`; the atlas file is unchanged), coloured in the owner's colours instead of the nukes' flicker, rotated to its heading (4th instance byte + `unit.vert.glsl`), smoothed per frame and followed by an owner-coloured contrail (`TRAIL_TYPES`, `TrailManager`). The train-effect gate in `unit.frag.glsl` is now bounded so it does not catch the new column.
+- **Files**: `packages/engine-api/src/{game/GameTypes.ts,Schemas.ts}`, `packages/engine-lib/src/{configuration/Config.ts,game/PackedUnitUpdates.ts}`, `packages/engine/src/{configuration/EngineConfig.ts,game/Game.ts,game/PlayerImpl.ts,execution/TroopPlaneExecution.ts,execution/ExecutionManager.ts,execution/SAMLauncherExecution.ts,execution/SAMMissileExecution.ts,execution/NukeExecution.ts,execution/PlayerExecution.ts,snapshot/ExecutionRegistry.ts}`, `src/client/{Transport.ts,InputHandler.ts,UserSettings.ts,UserSettingModal.ts,controllers/BuildPreviewController.ts,hud/layers/UnitDisplay.ts,components/OfIcon.ts}`, `src/client/render/{types/UnitType.ts,types/index.ts,frame/TrailManager.ts,gl/Renderer.ts,gl/passes/UnitPass.ts,gl/passes/CrosshairPass.ts,gl/shaders/unit/*.glsl}`, `resources/images/TroopPlaneIconWhite.svg`, `resources/lang/en.json` (`build_menu.desc.troop_plane`, `events_display.troop_plane_inbound`, `unit_type.troop_plane`, `user_setting.build_troop_plane`). Test: `tests/core/executions/TroopPlaneExecution.test.ts`.
+- **AI** (`packages/engine/src/execution/nation/NationTroopPlaneBehavior.ts`, called last on each attack tick of `NationExecution`): Medium, Hard and Impossible nations (10 / 20 / 30 % odds per attack tick; Easy never) send a plane at a player they are at war with (attacking it or attacked by it), when they have twice its price in gold, no plane already in flight, and a fifth or more of the target's troops to spare (15 / 20 / 25 % of their own). The drop tile is sampled in the bounding box of the target's whole land (NationUtils samples the border's box, which is only the front line for a landlocked player), out of every hostile SAM's range, as deep as a 250-tile flight allows. The behaviour is stateless (own seed from tick and nation, made per call), so the nation's shared PseudoRandom and its snapshot are unchanged; only `tests/__snapshots__/NationGoldPerMinute.test.ts.snap` changes, because nations now spend gold on planes. Test: `tests/core/executions/NationTroopPlaneBehavior.test.ts`.
+- **Attacks list** (`src/client/hud/layers/AttacksDisplay.ts`): planes in flight, mine and incoming, are listed with the boats, with the plane icon, the troops, the target and the ETA (from the motion plan); a plane row has no cancel button. Incoming planes are announced as `NAVAL_INVASION_INBOUND` units ("Airborne troops incoming from …").
+- **Other entry points**: the build table (`BuildMenu.ts`), so the radial menu's attack submenu (`RadialMenuElements.ts`, `RADIAL_ATTACKS`) and the build menu offer the plane too (the bottom bar is hidden on small screens); both send it through `sendTroopPlane()`. The lobby's disabled-units toggles list it (`GameConfigSettings.ts`), and the help modal describes it (`HelpModal.ts`, `help_modal.build_troop_plane_desc`).
+- **Not done**: no dedicated sound (an incoming plane plays the naval-invasion one).
+
+#### K2. 30 s test timeout in CI
+
+- `vite.config.ts` sets Vitest's `testTimeout` to 30 s when `CI` is set; local runs keep the 5 s default. With coverage on, the GitHub runners put many client tests at 4-6 s, and different ones (`ScenarioEditing`, `PlayerName`) timed out on each run.
+
+## openfront-light: the base of this repository (read too)
+
+> Inherited from openfront-light and kept as is, so it merges cleanly. "This checkout" below means the light base; its changelog is written in the light repository, not here.
 
 This checkout is **openfront-light**, a stripped-down fork of OpenFront meant to be self-hosted on a **private, non-public server**. It runs without the closed-source API, so everything that only makes sense on openfront.io (public matchmaking, ads, accounts, store, clans, leaderboards) is removed or hidden. The rest of this file describes upstream OpenFront; where it conflicts with this section, this section wins.
 

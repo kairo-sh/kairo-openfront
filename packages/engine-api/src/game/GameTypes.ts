@@ -220,6 +220,9 @@ export enum UnitType {
   MIRVWarhead = "MIRV Warhead",
   Train = "Train",
   Factory = "Factory",
+  // kairo-openfront: a plane that flies a share of the player's troops to a
+  // land tile and drops them there (changelog entry K1).
+  TroopPlane = "Troop Plane",
 }
 
 export enum TrainType {
@@ -259,6 +262,8 @@ export const BuildMenus = unitTypeGroup([
 export const PlayerBuildable = unitTypeGroup([
   ...BuildMenus.types,
   UnitType.TransportShip,
+  // kairo-openfront: launched from the bottom bar, not the build menus.
+  UnitType.TroopPlane,
 ] as const);
 
 export type PlayerBuildableUnitType = (typeof PlayerBuildable.types)[number];

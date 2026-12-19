@@ -6,6 +6,15 @@
   </picture>
 </p>
 
+> **kairo-openfront** is Kairo's version of the game, played on
+> [openfront.kairo.sh](https://openfront.kairo.sh). It is
+> [openfront-light](https://github.com/TekMath/openfront-light) plus custom
+> gameplay, starting with a troop plane. The additions are listed in the
+> "Kairo changelog" of [`CLAUDE.md`](CLAUDE.md). Releases are on the
+> [Releases page](https://github.com/kairo-sh/kairo-openfront/releases), and
+> the image is `ghcr.io/kairo-sh/kairo-openfront`. The rest of this README is
+> openfront-light's: replace its repository and image names with these.
+
 # openfront-light
 
 [![CI](https://github.com/TekMath/openfront-light/actions/workflows/ci.yml/badge.svg)](https://github.com/TekMath/openfront-light/actions/workflows/ci.yml)

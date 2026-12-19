@@ -436,6 +436,9 @@ export default defineConfig(({ mode }) => {
       // test workers so jsdom always provides it. No-op on Node 24, which keeps
       // Web Storage behind a flag.
       execArgv: ["--no-experimental-webstorage"],
+      // kairo-openfront: with coverage on, the GitHub runners put many client
+      // tests at 4-6 s, over Vitest's 5 s default (changelog entry K2).
+      testTimeout: process.env.CI ? 30_000 : 5_000,
       // Git worktrees live inside the repo, so their tests match the default
       // glob and run against that worktree's own (often stale) source and
       // node_modules. Anyone with a worktree checked out sees failures that

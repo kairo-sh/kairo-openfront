@@ -69,6 +69,8 @@ export const OF_ICONS = {
   "atom-bomb": { file: "NukeIconWhite.svg" },
   "hydrogen-bomb": { file: "MushroomCloudIconWhite.svg", crop: true },
   mirv: { file: "MIRVIcon.svg" },
+  // kairo-openfront: troop plane (changelog entry K1).
+  "troop-plane": { file: "TroopPlaneIconWhite.svg" },
 } as const satisfies Record<string, IconFile>;
 
 export type OfIconName = keyof typeof OF_ICONS;
