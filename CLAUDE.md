@@ -42,7 +42,7 @@ git merge light/main
 
 ### Release and deploy
 
-1. Push a `v*` tag here. CI (`.github/workflows/ci.yml`, inherited from light) publishes the image `ghcr.io/kairo-sh/kairo-openfront:<tag>` and the GitHub release with its tarball. The tarball is still named `openfront-light-<tag>.tar.gz`: cc-openfront expects that name. Versions start at `v1.0.0` and do not follow openfront-light's. The embedded maps are the light defaults, unless the `OPENFRONT_MAPS` repository variable is set.
+1. Push a `v*` tag here. If no run starts, start it by hand on the tag (entry K3). CI (`.github/workflows/ci.yml`, inherited from light) publishes the image `ghcr.io/kairo-sh/kairo-openfront:<tag>` and the GitHub release with its tarball. The tarball is still named `openfront-light-<tag>.tar.gz`: cc-openfront expects that name. Versions start at `v1.0.0` and do not follow openfront-light's. The embedded maps are the light defaults, unless the `OPENFRONT_MAPS` repository variable is set.
 2. openfront.kairo.sh is deployed with [cc-openfront](https://github.com/TekMath/cc-openfront), with `openfront_repo = "https://github.com/kairo-sh/kairo-openfront"` and `openfront_version = "<tag>"` in its `terraform.tfvars`. Deploy only when the user asks.
 
 ### Kairo changelog
@@ -62,6 +62,10 @@ git merge light/main
 #### K2. 30 s test timeout in CI
 
 - `vite.config.ts` sets Vitest's `testTimeout` to 30 s when `CI` is set; local runs keep the 5 s default. With coverage on, the GitHub runners put many client tests at 4-6 s, and different ones (`ScenarioEditing`, `PlayerName`) timed out on each run.
+
+#### K3. Publish from a run started by hand on a tag
+
+- GitHub does not start workflows on `push` in this fork until someone turns them on in its **Actions** tab, so pushing a tag alone did nothing. In `.github/workflows/ci.yml`, the `image` job now publishes for any run on a `v*` tag, also one started with `gh workflow run ci.yml --repo kairo-sh/kairo-openfront --ref <tag>`.
 
 ## openfront-light: the base of this repository (read too)
 
